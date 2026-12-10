@@ -57,4 +57,5 @@ dependencies {
     implementation(libs.slf4j.api)
     runtimeOnly(libs.logback.android)
     implementation(project(":domain"))
+    testImplementation(libs.kotlinx.coroutines.test)
 }

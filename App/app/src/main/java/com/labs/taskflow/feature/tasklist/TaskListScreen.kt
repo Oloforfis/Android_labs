@@ -1,16 +1,22 @@
-package com.labs.taskflow.ui
+package com.labs.taskflow.feature.tasklist
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -20,9 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,46 +42,81 @@ import com.labs.domain.TaskStatus
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.Color
 
 private val dateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
 
 @Composable
 fun TaskListScreen(
-    tasks: List<Task>,
+    machine: TaskListStateMachine,
+    onTaskClick: (String) -> Unit,
+    onNewTask: () -> Unit
+) {
+    LaunchedEffect(Unit) {
+        machine.execute(TaskListAction.LoadRequested)
+    }
+    TaskListView(
+        state = machine.state,
+        onTaskClick = onTaskClick,
+        onNewTask = onNewTask,
+        onDelete = { id -> machine.execute(TaskListAction.DeleteRequested(id)) },
+        onLoad = { machine.execute(TaskListAction.LoadRequested) }
+    )
+}
+
+@Composable
+fun TaskListView(
+    state: TaskListState,
     onTaskClick: (String) -> Unit,
     onNewTask: () -> Unit,
     onDelete: (String) -> Unit,
-    modifier: Modifier = Modifier
+    onLoad: () -> Unit
 ) {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
         topBar = { TopAppBar(title = { Text("My tasks") }) },
         floatingActionButton = {
             FloatingActionButton(onClick = onNewTask) {
-                Text("+", fontSize = 28.sp)
+                Text(
+                    "+",
+                    fontSize = 28.sp
+                )
             }
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = padding,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(tasks, key = { it.id }) { task ->
-                TaskRow(
-                    task = task,
-                    onClick = { onTaskClick(task.id) },
-                    onDelete = { onDelete(task.id) }
-                )
+        when {
+            state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+
+            state.error != null -> Column(
+                Modifier.fillMaxSize().padding(padding),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(state.error)
+                Button(onClick = onLoad) { Text("Retry") }
+            }
+
+            state.tasks.isEmpty() -> Box(
+                Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) { Text("No tasks yet") }
+
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(state.tasks, key = { it.id }) { task ->
+                    TaskRow(
+                        task = task,
+                        onClick = { onTaskClick(task.id) },
+                        onDelete = { onDelete(task.id) })
+                }
             }
         }
     }
 }
+
 
 @Composable
 fun TaskRow(task: Task, onClick: () -> Unit, onDelete: () -> Unit) {
@@ -148,9 +191,11 @@ fun TaskRow(task: Task, onClick: () -> Unit, onDelete: () -> Unit) {
                         )
                         if (deadline != null) {
                             append(" · due ")
-                            append(Instant.ofEpochMilli(deadline)
-                                .atZone(ZoneId.systemDefault())
-                                .toLocalDate().format(dateFormatter))
+                            append(
+                                Instant.ofEpochMilli(deadline)
+                                    .atZone(ZoneId.systemDefault())
+                                    .toLocalDate().format(dateFormatter)
+                            )
                         }
                     },
                     style = MaterialTheme.typography.labelSmall
@@ -163,10 +208,13 @@ fun TaskRow(task: Task, onClick: () -> Unit, onDelete: () -> Unit) {
 @Preview(showBackground = true)
 @Composable
 fun TaskListPreview() {
-    TaskListScreen(
-        tasks = listOf(
-            Task("Short", Importance.BASIC, TaskStatus.NEW, "e1", "e0")
+    TaskListView(
+        state = TaskListState(
+            tasks = listOf(
+                Task("Short", Importance.BASIC, TaskStatus.NEW, "e1", "e0"),
+                Task("Done task", Importance.LOW, TaskStatus.DONE, "e2", "e0")
+            )
         ),
-        onTaskClick = {}, onNewTask = {}, onDelete = {}
+        onTaskClick = {}, onNewTask = {}, onDelete = {}, onLoad = {}
     )
 }

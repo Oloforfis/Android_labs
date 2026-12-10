@@ -49,7 +49,7 @@ import com.labs.domain.Importance
 import com.labs.domain.Task
 import com.labs.domain.TaskStatus
 import com.labs.taskflow.data.ColorBus
-import com.labs.taskflow.data.TaskRepository
+import com.labs.taskflow.data.TaskStorage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -71,14 +71,12 @@ private val colorSaver = Saver<Color, Long>(
 @Composable
 fun TaskEditScreen(
     taskId: String?,
+    storage: TaskStorage,
     onDone: () -> Unit,
     onPickColor: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val initialTask = taskId?.let { TaskRepository.byId(it) }
-    // цвет, вернувшийся с палитры: читаем один раз и тут же сбрасываем
-    val colorFromBus = ColorBus.argb
-    LaunchedEffect(Unit) { ColorBus.argb = null }
+    val initialTask = taskId?.let { storage.byId(it) }
 
     var title by rememberSaveable { mutableStateOf(initialTask?.title.orEmpty()) }
     var description by rememberSaveable { mutableStateOf(initialTask?.description.orEmpty()) }
@@ -88,11 +86,14 @@ fun TaskEditScreen(
     var isDone by rememberSaveable { mutableStateOf(initialTask?.status == TaskStatus.DONE) }
     var importance by rememberSaveable { mutableStateOf(initialTask?.importance ?: Importance.BASIC) }
     var selectedColor by rememberSaveable(stateSaver = colorSaver) {
-        mutableStateOf(
-            colorFromBus?.let { Color(it.toInt()) }
-                ?: initialTask?.colorArgb?.let { Color(it.toInt()) }
-                ?: Color.White
-        )
+        mutableStateOf(initialTask?.colorArgb?.let { Color(it.toInt()) } ?: Color.White)
+    }
+    val pendingColor = ColorBus.argb
+    LaunchedEffect(pendingColor) {
+        if (pendingColor != null) {
+            selectedColor = Color(pendingColor.toInt())
+            ColorBus.argb = null
+        }
     }
 
     Column(
@@ -135,7 +136,7 @@ fun TaskEditScreen(
                     attachment = initialTask?.attachment,
                     colorArgb = selectedColor.takeIf { it != Color.White }?.toArgb()?.toLong()
                 )
-                TaskRepository.save(saved)
+                storage.save(saved)
                 onDone()
             },
             modifier = Modifier.fillMaxWidth()
@@ -282,8 +283,15 @@ fun ImportanceRow(selected: Importance, onSelect: (Importance) -> Unit, modifier
     }
 }
 
+private class FakeTaskStorage : TaskStorage {
+    override val tasks: List<Task> get() = emptyList()
+    override fun byId(id: String): Task? = null
+    override fun save(task: Task) {}
+    override fun remove(id: String) {}
+}
+
 @Preview(showBackground = true)
 @Composable
 fun TaskEditPreview() {
-    TaskEditScreen(taskId = null, onDone = {}, onPickColor = {})
+    TaskEditScreen(taskId = null, storage = FakeTaskStorage(), onDone = {}, onPickColor = {})
 }
