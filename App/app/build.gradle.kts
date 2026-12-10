@@ -58,7 +58,4 @@ dependencies {
     runtimeOnly(libs.logback.android)
     implementation(project(":domain"))
     testImplementation(libs.kotlinx.coroutines.test)
-    implementation(libs.okhttp)
-    implementation(libs.retrofit)
-    implementation(libs.converter.gson)
 }

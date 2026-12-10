@@ -35,7 +35,7 @@ class TaskListStateMachine(
     private suspend fun refresh(requestId: Int) {
         try {
             execute(TaskListAction.TasksUpdated(repository.loadFromCache()))
-            val remote = repository.sync()
+            val remote = repository.refreshFromBackend()
             execute(TaskListAction.TasksLoaded(requestId, remote))
         } catch (e: CancellationException) {
             throw e
