@@ -1,0 +1,19 @@
+[
+  {
+    "createdBy": "emp-0",
+    "importance": "CRITICAL",
+    "id": "285529a9-4f4d-4464-bfdb-67ff06188c75",
+    "title": "Second task",
+    "deadline": "2026-12-30",
+    "assigneeId": "emp-1",
+    "status": "NEW"
+  },
+  {
+    "createdBy": "emp-0",
+    "importance": "CRITICAL",
+    "id": "515c1f82-43e5-4687-a0e5-4f4bdf87d891",
+    "title": "Third",
+    "assigneeId": "emp-1",
+    "status": "NEW"
+  }
+]
