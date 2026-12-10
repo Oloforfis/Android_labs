@@ -27,7 +27,7 @@ private class FakeTaskRepository : TaskRepository {
     override suspend fun delete(id: String) {}
     override suspend fun loadFromCache(): List<Task> = emptyList()
 
-    override suspend fun refreshFromBackend(): List<Task> {
+    override suspend fun sync(): List<Task> {
         val n = ++calls
         if (n == 1) slowGate.await()
         return if (n == 1) listOf(Task("slow", Importance.BASIC, TaskStatus.NEW, "e1", "e0"))
