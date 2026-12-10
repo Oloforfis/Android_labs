@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -37,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -45,11 +46,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.labs.domain.Importance
-import com.labs.taskflow.ui.theme.TaskFlowTheme
+import com.labs.domain.Task
+import com.labs.domain.TaskStatus
+import com.labs.taskflow.data.ColorBus
+import com.labs.taskflow.data.TaskRepository
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import androidx.compose.foundation.layout.statusBarsPadding
+import java.util.UUID
 
 private val dateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
 
@@ -64,46 +69,78 @@ private val colorSaver = Saver<Color, Long>(
 )
 
 @Composable
-fun TaskEditScreen() {
-    var title by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
-    var deadlineMillis by rememberSaveable { mutableStateOf<Long?>(null) }
-    var isDone by rememberSaveable { mutableStateOf(false) }
-    var selectedColor by rememberSaveable(stateSaver = colorSaver) { mutableStateOf(Color.White) }
-    var importance by rememberSaveable { mutableStateOf(Importance.BASIC) }
-    var showColorPicker by rememberSaveable { mutableStateOf(false) }
+fun TaskEditScreen(
+    taskId: String?,
+    onDone: () -> Unit,
+    onPickColor: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val initialTask = taskId?.let { TaskRepository.byId(it) }
+    // цвет, вернувшийся с палитры: читаем один раз и тут же сбрасываем
+    val colorFromBus = ColorBus.argb
+    LaunchedEffect(Unit) { ColorBus.argb = null }
 
-    if (showColorPicker) {
-        ColorPickerScreen(
-            initialColor = selectedColor,
-            onDone = { selectedColor = it; showColorPicker = false }
+    var title by rememberSaveable { mutableStateOf(initialTask?.title.orEmpty()) }
+    var description by rememberSaveable { mutableStateOf(initialTask?.description.orEmpty()) }
+    var deadlineMillis by rememberSaveable {
+        mutableStateOf(initialTask?.deadline?.toEpochDay())
+    }
+    var isDone by rememberSaveable { mutableStateOf(initialTask?.status == TaskStatus.DONE) }
+    var importance by rememberSaveable { mutableStateOf(initialTask?.importance ?: Importance.BASIC) }
+    var selectedColor by rememberSaveable(stateSaver = colorSaver) {
+        mutableStateOf(
+            colorFromBus?.let { Color(it.toInt()) }
+                ?: initialTask?.colorArgb?.let { Color(it.toInt()) }
+                ?: Color.White
         )
-    } else {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        TaskCard(
+            title = title.ifBlank { "New task" },
+            importance = importance,
+            isDone = isDone,
+            color = selectedColor
+        )
+        TaskTextField(value = title, onValueChange = { title = it }, label = "Title")
+        TaskTextField(value = description, onValueChange = { description = it }, label = "Description")
+        DeadlineRow(deadlineEpochDay = deadlineMillis, onDeadlineChange = { deadlineMillis = it })
+        DoneToggle(isDone = isDone, onCheckedChange = { isDone = it })
+        ColorPickerRow(
+            selected = selectedColor,
+            onColorSelected = { selectedColor = it },
+            onCustomColorClick = { onPickColor(selectedColor.toArgb().toLong()) }
+        )
+        ImportanceRow(selected = importance, onSelect = { importance = it })
+        Button(
+            onClick = {
+                val saved = Task(
+                    title = title,
+                    importance = importance,
+                    status = if (isDone) TaskStatus.DONE
+                    else initialTask?.status ?: TaskStatus.NEW,
+                    assigneeId = initialTask?.assigneeId ?: "emp-1",
+                    createdBy = initialTask?.createdBy ?: "emp-0",
+                    id = initialTask?.id ?: UUID.randomUUID().toString(),
+                    description = description.takeIf { it.isNotBlank() },
+                    deadline = deadlineMillis?.let { LocalDate.ofEpochDay(it) },
+                    attachment = initialTask?.attachment,
+                    colorArgb = selectedColor.takeIf { it != Color.White }?.toArgb()?.toLong()
+                )
+                TaskRepository.save(saved)
+                onDone()
+            },
+            modifier = Modifier.fillMaxWidth()
         ) {
-            TaskCard(
-                title = title.ifBlank { "Новая задача" },
-                importance = importance,
-                isDone = isDone,
-                color = selectedColor
-            )
-            TaskTextField(value = title, onValueChange = { title = it }, label = "Название")
-            TaskTextField(value = description, onValueChange = { description = it }, label = "Описание")
-            DeadlineRow(deadlineMillis = deadlineMillis, onDeadlineChange = { deadlineMillis = it })
-            DoneToggle(isDone = isDone, onCheckedChange = { isDone = it })
-            ColorPickerRow(
-                selected = selectedColor,
-                onColorSelected = { selectedColor = it },
-                onCustomColorClick = { showColorPicker = true }
-            )
-            ImportanceRow(selected = importance, onSelect = { importance = it })
+            Text("Save")
         }
     }
 }
@@ -126,9 +163,9 @@ fun TaskCard(title: String, importance: Importance, isDone: Boolean, color: Colo
             )
             Text(
                 text = when (importance) {
-                    Importance.LOW -> "Маловажно"
-                    Importance.BASIC -> "Обычно"
-                    Importance.CRITICAL -> "Срочно"
+                    Importance.LOW -> "Low"
+                    Importance.BASIC -> "Basic"
+                    Importance.CRITICAL -> "Critical"
                 },
                 fontSize = 12.sp
             )
@@ -149,31 +186,36 @@ fun TaskTextField(value: String, onValueChange: (String) -> Unit, label: String,
 }
 
 @Composable
-fun DeadlineRow(deadlineMillis: Long?, onDeadlineChange: (Long?) -> Unit, modifier: Modifier = Modifier) {
+fun DeadlineRow(deadlineEpochDay: Long?, onDeadlineChange: (Long?) -> Unit, modifier: Modifier = Modifier) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     if (showPicker) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = deadlineMillis)
+        val initialMillis = deadlineEpochDay
+            ?.let { LocalDate.ofEpochDay(it).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+        val state = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
             confirmButton = {
-                TextButton(onClick = { onDeadlineChange(state.selectedDateMillis); showPicker = false }) { Text("OK") }
+                TextButton(onClick = {
+                    onDeadlineChange(state.selectedDateMillis?.let { millis ->
+                        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+                    })
+                    showPicker = false
+                }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Cancel") } }
         ) {
             DatePicker(state = state)
         }
     }
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Дедлайн", style = MaterialTheme.typography.labelSmall)
+            Text("Deadline", style = MaterialTheme.typography.labelSmall)
             Text(
-                text = deadlineMillis?.let {
-                    Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFormatter)
-                } ?: "Не выбран",
+                text = deadlineEpochDay?.let { LocalDate.ofEpochDay(it).format(dateFormatter) } ?: "Not set",
                 style = MaterialTheme.typography.bodyLarge
             )
         }
-        Button(onClick = { showPicker = true }) { Text("Выбрать дату") }
+        Button(onClick = { showPicker = true }) { Text("Pick date") }
     }
 }
 
@@ -181,7 +223,7 @@ fun DeadlineRow(deadlineMillis: Long?, onDeadlineChange: (Long?) -> Unit, modifi
 fun DoneToggle(isDone: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = isDone, onCheckedChange = onCheckedChange)
-        Text("Дело сделано")
+        Text("Done")
     }
 }
 
@@ -197,7 +239,7 @@ fun ColorPickerRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Цвет", style = MaterialTheme.typography.labelSmall)
+        Text("Color", style = MaterialTheme.typography.labelSmall)
         presetColors.forEach { color ->
             Box(
                 modifier = Modifier
@@ -216,12 +258,9 @@ fun ColorPickerRow(
             modifier = Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .clickable { onCustomColorClick() }
-                .background(
-                    brush = if (selected in presetColors) SolidColor(Color.White) else SolidColor(
-                        selected
-                    )
-                ),
+                .border(1.dp, Color.Gray, RoundedCornerShape(6.dp))
+                .background(if (selected in presetColors) Color.White else selected)
+                .clickable(onClick = onCustomColorClick),
             contentAlignment = Alignment.Center
         ) {
             Text("🎨", fontSize = 16.sp)
@@ -232,9 +271,9 @@ fun ColorPickerRow(
 @Composable
 fun ImportanceRow(selected: Importance, onSelect: (Importance) -> Unit, modifier: Modifier = Modifier) {
     val labels = mapOf(
-        Importance.LOW to "Маловажно",
-        Importance.BASIC to "Обычно",
-        Importance.CRITICAL to "Срочно"
+        Importance.LOW to "Low",
+        Importance.BASIC to "Basic",
+        Importance.CRITICAL to "Critical"
     )
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEach { [value, label] ->
@@ -244,10 +283,7 @@ fun ImportanceRow(selected: Importance, onSelect: (Importance) -> Unit, modifier
 }
 
 @Preview(showBackground = true)
-@Preview(showBackground = true, widthDp = 800, heightDp = 360, name = "Landscape")
 @Composable
-fun TaskEditScreenPreview() {
-    TaskFlowTheme {
-        TaskEditScreen()
-    }
+fun TaskEditPreview() {
+    TaskEditScreen(taskId = null, onDone = {}, onPickColor = {})
 }

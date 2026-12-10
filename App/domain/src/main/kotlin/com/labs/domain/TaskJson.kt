@@ -10,6 +10,7 @@ fun Task.Companion.parse(json: JSONObject): Task? {
     val status = TaskStatus.entries.firstOrNull { it.name == json.optString("status") } ?: return null
     val assigneeId = json.optString("assigneeId").takeIf { it.isNotEmpty() } ?: return null
     val createdBy = json.optString("createdBy").takeIf { it.isNotEmpty() } ?: return null
+    val colorArgb = if (json.has("colorArgb")) json.getLong("colorArgb") else null
 
     val deadline = if (json.has("deadline")) {
         runCatching { LocalDate.parse(json.getString("deadline")) }.getOrNull() ?: return null
@@ -30,7 +31,8 @@ fun Task.Companion.parse(json: JSONObject): Task? {
         id = json.optString("id").takeIf { it.isNotEmpty() } ?: UUID.randomUUID().toString(),
         description = json.optString("description").takeIf { it.isNotEmpty() },
         deadline = deadline,
-        attachment = attachment
+        attachment = attachment,
+        colorArgb = colorArgb
     )
 }
 
@@ -44,6 +46,7 @@ val Task.json: JSONObject
         put("status", status.name)
         put("assigneeId", assigneeId)
         put("createdBy", createdBy)
+        colorArgb?.let { put("colorArgb", it) }
         attachment?.let {
             put("attachment", JSONObject().apply {
                 put("fileName", it.fileName)

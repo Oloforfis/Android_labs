@@ -2,7 +2,7 @@
   {
     "createdBy": "emp-0",
     "importance": "CRITICAL",
-    "id": "27d309a8-63f4-4124-af13-e1988ae54cd9",
+    "id": "c0dbb39a-bf45-4b4c-9b84-6657d6ea9bda",
     "title": "Second task",
     "deadline": "2026-12-30",
     "assigneeId": "emp-1",
@@ -11,7 +11,7 @@
   {
     "createdBy": "emp-0",
     "importance": "CRITICAL",
-    "id": "bf239a7a-1921-4057-8469-d77e89b8887a",
+    "id": "9be5519b-7c16-4139-8a14-48f54abf2117",
     "title": "Third",
     "assigneeId": "emp-1",
     "status": "NEW"

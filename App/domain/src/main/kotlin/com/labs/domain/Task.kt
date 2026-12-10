@@ -22,7 +22,8 @@ data class Task(
     val id: String = UUID.randomUUID().toString(),
     val description: String? = null,
     val deadline: LocalDate? = null,
-    val attachment: AttachmentMeta? = null
+    val attachment: AttachmentMeta? = null,
+    val colorArgb: Long? = null
 ) {
     companion object
 }
