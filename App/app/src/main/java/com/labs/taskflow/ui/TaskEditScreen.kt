@@ -49,7 +49,6 @@ import com.labs.domain.Importance
 import com.labs.domain.Task
 import com.labs.domain.TaskStatus
 import com.labs.taskflow.data.ColorBus
-import com.labs.taskflow.data.TaskStorage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -71,13 +70,11 @@ private val colorSaver = Saver<Color, Long>(
 @Composable
 fun TaskEditScreen(
     taskId: String?,
-    storage: TaskStorage,
-    onDone: () -> Unit,
+    initialTask: Task?,
+    onSave: (Task) -> Unit,
     onPickColor: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val initialTask = taskId?.let { storage.byId(it) }
-
     var title by rememberSaveable { mutableStateOf(initialTask?.title.orEmpty()) }
     var description by rememberSaveable { mutableStateOf(initialTask?.description.orEmpty()) }
     var deadlineMillis by rememberSaveable {
@@ -136,8 +133,7 @@ fun TaskEditScreen(
                     attachment = initialTask?.attachment,
                     colorArgb = selectedColor.takeIf { it != Color.White }?.toArgb()?.toLong()
                 )
-                storage.save(saved)
-                onDone()
+                onSave(saved)
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -283,15 +279,8 @@ fun ImportanceRow(selected: Importance, onSelect: (Importance) -> Unit, modifier
     }
 }
 
-private class FakeTaskStorage : TaskStorage {
-    override val tasks: List<Task> get() = emptyList()
-    override fun byId(id: String): Task? = null
-    override fun save(task: Task) {}
-    override fun remove(id: String) {}
-}
-
 @Preview(showBackground = true)
 @Composable
 fun TaskEditPreview() {
-    TaskEditScreen(taskId = null, storage = FakeTaskStorage(), onDone = {}, onPickColor = {})
+    TaskEditScreen(taskId = null, initialTask = null, onSave = {}, onPickColor = {})
 }

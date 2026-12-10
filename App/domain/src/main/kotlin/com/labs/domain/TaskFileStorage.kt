@@ -17,6 +17,12 @@ class TaskFileStorage {
         log.info("add: id={}, title={}", task.id, task.title)
     }
 
+    fun replaceAll(newTasks: List<Task>) {
+        tasks.clear()
+        tasks.addAll(newTasks)
+        log.info("replaceAll: {} tasks", newTasks.size)
+    }
+
     fun deleteById(id: String): Boolean {
         val removed = tasks.removeAll { it.id == id }
         log.info("deleteById: id={}, removed={}", id, removed)

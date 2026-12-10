@@ -47,4 +47,12 @@ class TaskListActionExecutorTest {
         assertEquals(listOf("fast"), state.tasks.map { it.title })
         assertFalse(state.isLoading)
     }
+
+    @Test
+    fun `TasksUpdated replaces tasks unconditionally`() {
+        val state = executor.reduce(TaskListState(), TaskListAction.TasksUpdated(listOf(task("A"))))
+
+        assertEquals(listOf("A"), state.tasks.map { it.title })
+        assertEquals(null, state.error)
+    }
 }

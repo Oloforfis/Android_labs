@@ -23,5 +23,8 @@ class TaskListActionExecutor {
         is TaskListAction.DeleteFailed ->
             if (action.requestId < state.lastRequestId) state
             else state.copy(error = action.message)
+
+        is TaskListAction.TasksUpdated ->
+            state.copy(tasks = action.tasks, error = null)
     }
 }

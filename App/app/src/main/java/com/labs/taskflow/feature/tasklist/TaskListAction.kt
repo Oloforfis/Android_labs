@@ -10,4 +10,6 @@ sealed interface TaskListAction {
     data class TaskDeleted(val requestId: Int, val taskId: String) : TaskListAction
     data class LoadFailed(val requestId: Int, val message: String) : TaskListAction
     data class DeleteFailed(val requestId: Int, val message: String) : TaskListAction
+
+    data class TasksUpdated(val tasks: List<Task>) : TaskListAction
 }

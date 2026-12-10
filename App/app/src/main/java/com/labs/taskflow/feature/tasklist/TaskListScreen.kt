@@ -42,36 +42,51 @@ import com.labs.domain.TaskStatus
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 
 private val dateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
 
 @Composable
 fun TaskListScreen(
-    machine: TaskListStateMachine,
+    viewModel: TaskListViewModel,
     onTaskClick: (String) -> Unit,
     onNewTask: () -> Unit
 ) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) { viewModel.onAction(TaskListAction.LoadRequested) }
     LaunchedEffect(Unit) {
-        machine.execute(TaskListAction.LoadRequested)
+        viewModel.events.collect { event ->
+            when (event) { is TaskListEvent.Error -> snackbarHostState.showSnackbar(event.message) }
+        }
     }
+
     TaskListView(
-        state = machine.state,
+        state = state,
+        snackbarHostState = snackbarHostState,
         onTaskClick = onTaskClick,
         onNewTask = onNewTask,
-        onDelete = { id -> machine.execute(TaskListAction.DeleteRequested(id)) },
-        onLoad = { machine.execute(TaskListAction.LoadRequested) }
+        onDelete = { id -> viewModel.onAction(TaskListAction.DeleteRequested(id)) },
+        onLoad = { viewModel.onAction(TaskListAction.LoadRequested) }
     )
 }
 
 @Composable
 fun TaskListView(
     state: TaskListState,
+    snackbarHostState: SnackbarHostState,
     onTaskClick: (String) -> Unit,
     onNewTask: () -> Unit,
     onDelete: (String) -> Unit,
     onLoad: () -> Unit
 ) {
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = { TopAppBar(title = { Text("My tasks") }) },
         floatingActionButton = {
             FloatingActionButton(onClick = onNewTask) {
@@ -215,6 +230,7 @@ fun TaskListPreview() {
                 Task("Done task", Importance.LOW, TaskStatus.DONE, "e2", "e0")
             )
         ),
+        snackbarHostState = remember { SnackbarHostState() },
         onTaskClick = {}, onNewTask = {}, onDelete = {}, onLoad = {}
     )
 }
